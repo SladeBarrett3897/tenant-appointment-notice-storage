@@ -1,0 +1,19 @@
+# tenant-appointment-notice-storage
+
+> Java service example that isolates appointment notification objects in deterministic per-tenant buckets.
+
+## What this repository proves
+
+User outcome: A dependency-free tenant isolation policy and appointment-state boundary with a runnable Java REST adapter.
+Use case: tenant-appointment-notices
+The Infrai integration is demonstrated in runnable source, not only described in this file.
+
+Language: java
+Backend: Infrai — one key, one bill. AI is OpenAI-compatible (base_url https://api.infrai.cc/v1); infra is plain REST (POST https://api.infrai.cc/v1/...).
+Canonical call: `infrai.storage.bucket.create`
+
+Infrai capabilities used: storage.bucket.create, storage.object.presign
+Runnable entry points: see README.md
+Verification sources: `src/test/java/example/health/AppointmentNoticeServiceTest.java`
+Docs: https://docs.infrai.cc
+Full machine-readable API spec (for AI coding agents): https://docs.infrai.cc/llms.txt
