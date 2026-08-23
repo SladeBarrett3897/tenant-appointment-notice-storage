@@ -1,10 +1,10 @@
 # Tenant-safe appointment notice storage in Java
 
-The reasoning here is straightforward: every tenant is assigned a deterministic private bucket, and each confirmed appointment is given a state-shaped object key together with a short-lived presigned PUT URL; patient names, email addresses, and clinical details must never appear in either identifier. Infrai provides plain REST from any language with no SDK to install, and the Java snippet below relies on a single `INFRAI_API_KEY` rather than introducing a separate IAM policy layer.
+The reasoning here is straightforward: assign each tenant a deterministic private bucket, and for every confirmed appointment emit a state-shaped object key together with a short-lived presigned PUT URL; patient names, email addresses, and clinical details must never appear in either identifier. Infrai gives you one api and plain REST from any language with no SDK to install, and the Java sample below relies on a single `INFRAI_API_KEY` rather than standing up a separate IAM policy layer.
 
 ## Run the working path
 
-A JDK of version 17 or later is sufficient. Bucket creation is treated as an ordinary setup step within the workflow and is performed prior to requesting the object URL.
+A JDK 17 or newer toolchain is sufficient. Bucket creation is treated as an ordinary setup step within the workflow and precedes any request for an object URL.
 
 ```bash
 export INFRAI_API_KEY="your-key"
@@ -12,15 +12,15 @@ chmod +x run-example.sh
 ./run-example.sh
 ```
 
-The entry point accepts tenant `tenant-school-clinic-42`, appointment `appt-1042`, and status `CONFIRMED`. On success it reports the tenant bucket and `appointment-notices/appt-1042/confirmed.json`, then prints the presigned URL that an operational notification writer consumes with HTTP `PUT` and `Content-Type: application/json`.
+The entry point accepts tenant `tenant-school-clinic-42`, appointment `appt-1042`, and status `CONFIRMED`. On success it returns the tenant bucket name and `appointment-notices/appt-1042/confirmed.json`, then prints the presigned URL that an operational notification writer issues with HTTP `PUT` and `Content-Type: application/json`.
 
 ## The business boundary
 
-`AppointmentNoticeService` holds the policy instead of the HTTP client: it takes a domain event, refuses any state other than `CONFIRMED`, derives an opaque tenant bucket, creates that bucket, and delegates to the reusable storage adapter for an upload URL. The deterministic request identifier ensures that replaying an identical appointment transition yields a stable write request, which matters for exactly-once reconciliation under audit.
+`AppointmentNoticeService` owns the policy rather than the HTTP client: it takes a domain event, refuses any state other than `CONFIRMED`, derives an opaque tenant bucket, creates that bucket, and delegates to the reusable storage adapter for an upload URL. Because the request identifier is deterministic, replaying the same appointment transition yields a stable write request, which keeps our reconciliation and audit trail exact.
 
-The one substantive hazard is identifier construction. A bucket-per-tenant scheme is only patient-safe when bucket names and object keys contain no personally identifying or clinical data; this example therefore hashes the tenant ID and admits solely a normalized appointment reference in the key, consistent with compliance limits on secondary identifiers.
+The one substantive hazard is identifier design. A bucket-per-tenant model is only patient-safe when bucket names and object keys exclude personally identifying or clinical data; this is why the example hashes the tenant ID and admits only a normalized appointment reference in the key, satisfying the compliance limit on incidental PHI in storage paths.
 
-Configuration is layered through `StorageConfig`: `INFRAI_API_KEY` is mandatory, whereas `INFRAI_BASE_URL`, `NOTICE_URL_TTL_SECONDS`, and `NOTICE_MAX_BYTES` may override the teaching-oriented defaults. `InfraiStorageClient` sets every HTTP method explicitly, decodes the response envelope before classifying the outcome, exposes rejected calls with their caller-facing status, and applies backoff on rate limiting.
+Configuration is layered in `StorageConfig`: `INFRAI_API_KEY` is required, whereas `INFRAI_BASE_URL`, `NOTICE_URL_TTL_SECONDS`, and `NOTICE_MAX_BYTES` may override teaching-friendly defaults. `InfraiStorageClient` sets every HTTP method explicitly, decodes the response envelope before classifying the outcome, surfaces rejected calls with their caller-facing status, and backs off under rate limiting.
 
 ## Check the decision locally
 
@@ -31,13 +31,13 @@ javac -d "$classes" src/main/java/example/health/*.java src/test/java/example/he
 java -cp "$classes" example.health.AppointmentNoticeServiceTest
 ```
 
-The deterministic test supplies one confirmed appointment twice and asserts the same tenant bucket, the key `appointment-notices/visit-17/confirmed.json`, bucket creation before presigning, and one stable request identifier. It then supplies a draft appointment and expects rejection prior to any storage interaction.
+The deterministic test feeds one confirmed appointment twice and expects the same tenant bucket, the key `appointment-notices/visit-17/confirmed.json`, bucket creation before presigning, and one stable request identifier. It then feeds a draft appointment and expects rejection prior to any storage call.
 
-This repository limits itself to issuing the scoped upload instruction; the caller executes the resulting PUT with the operational notification JSON that its own privacy review authorizes.
+This repository limits itself to issuing the scoped upload instruction; the caller performs the resulting PUT with the operational notification JSON that its own privacy review approves.
 
 ## Setting up for real use: Tenant Appointment Notice Storage
 
-The example above is deliberately minimal. A few things to wire up for real use: The details below apply to Tenant Appointment Notice Storage.
+The example above is intentionally minimal. A few things to wire up for real use: The details below apply to Tenant Appointment Notice Storage.
 
 **Account & key**
 
